@@ -8,7 +8,7 @@ from app import db, tasks
 from app.config import settings
 from app.models import Photo
 from app.services.storage import safe_filename
-from tests.conftest import fixture_file
+from tests.conftest import fixture_file, login
 
 
 def png_bytes(mode="RGBA", size=(64, 48)) -> bytes:
@@ -117,6 +117,7 @@ def test_processing_photos_resume_on_startup(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "media_dir", tmp_path / "media")
     db.configure("sqlite://")
     with TestClient(create_app()) as c:
+        login(c)
         eid = c.post("/api/events", json={"name": "E"}).json()["id"]
         pid = post(c, eid, fixture_file("sharp.jpg"))["uploaded"][0]["id"]
 

@@ -39,5 +39,5 @@ cd frontend
 
 - **Panel:** Event summary, latest photos, delete an event
 - **Yükle:** Upload many photos and see the results
-- **Galeri:** Filter by quality class, sort, search, photo details
+- **Galeri:** Filter by quality class, sort, photo details
 - **İstatistik:** Charts for quality distribution, hourly uploads, and scores

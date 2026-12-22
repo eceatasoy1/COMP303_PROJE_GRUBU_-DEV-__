@@ -8,6 +8,7 @@ from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import require_admin
 from app.config import settings
 from app.db import get_db
 from app.models import Photo
@@ -37,7 +38,7 @@ def _read_image(data: bytes) -> Image.Image:
     return img
 
 
-@router.post("/events/{event_id}/photos", response_model=UploadResult)
+@router.post("/events/{event_id}/photos", response_model=UploadResult, dependencies=[Depends(require_admin)])
 async def upload_photos(
     event_id: int,
     background: BackgroundTasks,
@@ -134,7 +135,7 @@ def get_photo(photo_id: int, db: Session = Depends(get_db)):
     return photo_out(_photo_or_404(db, photo_id))
 
 
-@router.delete("/photos/{photo_id}", response_model=Deleted)
+@router.delete("/photos/{photo_id}", response_model=Deleted, dependencies=[Depends(require_admin)])
 def delete_photo(photo_id: int, db: Session = Depends(get_db)):
     p = _photo_or_404(db, photo_id)
     paths = (p.file_path, p.thumb_path)

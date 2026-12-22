@@ -1,4 +1,4 @@
-"""App factory: CORS, routers, /media and the frontend at /."""
+"""App factory: CORS, routers and /media. The Streamlit frontend runs separately."""
 import logging
 from contextlib import asynccontextmanager
 
@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import db
 from app.config import settings
-from app.routers import events, photos, stats, ws
+from app.routers import admin, events, photos, stats, ws
 from app.tasks import resume_pending
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -40,18 +40,12 @@ def create_app() -> FastAPI:
         log.exception("Unhandled error on %s %s", request.method, request.url.path)
         return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
+    app.include_router(admin.router)
     app.include_router(events.router)
     app.include_router(photos.router)
     app.include_router(stats.router)
     app.include_router(ws.router)
     app.mount("/media", StaticFiles(directory=settings.media_dir), name="media")
-
-    # Must come last: "/" matches every path, so all API, WebSocket and media
-    # routes above take precedence.
-    if settings.frontend_dir.is_dir():
-        app.mount("/", StaticFiles(directory=settings.frontend_dir, html=True), name="frontend")
-    else:
-        log.warning("Frontend folder %s not found; serving the API only", settings.frontend_dir)
     return app
 
 

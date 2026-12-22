@@ -8,6 +8,18 @@ QualityClass = Literal["good", "medium", "bad"]
 PhotoStatus = Literal["processing", "done", "failed"]
 
 
+class AdminLogin(BaseModel):
+    password: str
+
+
+class AdminToken(BaseModel):
+    token: str
+
+
+class AdminSession(BaseModel):
+    admin: bool
+
+
 class EventCreate(BaseModel):
     name: str = Field(min_length=1)
     date: dt.date | None = None

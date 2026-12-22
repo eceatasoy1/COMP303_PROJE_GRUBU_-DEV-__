@@ -17,10 +17,22 @@ cd backend
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
-Then open **http://localhost:8000**: the backend also serves the frontend from `../frontend`
-(only that folder; backend files are never exposed). The status badge shows **Backend bağlı**.
-API routes, `/ws` and `/media` take precedence over the frontend files.
+The backend serves only the API, `/ws` and `/media` on **http://localhost:8000** (API docs: `/docs`).
+The frontend is a separate Streamlit app: start it as described in `../frontend/README.md`, then
+open **http://localhost:8501**. The status badge shows **Backend bağlı**.
 Photos are stored in `backend/media/`, the database in `backend/qever.db`.
+
+## Admin login
+
+Visitors can only read events and photos. Creating, uploading, deleting and statistics need the admin
+password. Put it in `backend/.env` (git-ignored) and restart the backend:
+
+```
+QEVER_ADMIN_PASSWORD=your-password
+```
+
+Without it, login is off. A session lasts 8 hours; restarting the backend ends it. Five wrong
+passwords block login for 60 seconds.
 
 ## Test
 

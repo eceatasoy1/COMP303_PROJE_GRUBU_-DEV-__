@@ -21,6 +21,19 @@ The frontend checks this when it opens. If there is no answer, it shows how to s
 
 ---
 
+## Admin login
+
+Visitors can list events and photos. Requests marked **admin** need the header
+`Authorization: Bearer <token>`; without a valid token the answer is `401`.
+
+| Request | Answer |
+|---|---|
+| `POST /api/admin/login` – body `{ "password": "..." }` | `{ "token": "..." }`; `401` wrong password, `429` too many attempts, `503` no password configured |
+| `GET /api/admin/session` (admin) | `{ "admin": true }` |
+| `POST /api/admin/logout` (admin) | `{ "admin": false }` |
+
+---
+
 ## 2. Events
 
 ### List
@@ -33,7 +46,7 @@ The frontend checks this when it opens. If there is no answer, it shows how to s
 ```
 
 ### Create
-`POST /api/events` – body (JSON):
+**Admin.** `POST /api/events` – body (JSON):
 
 ```json
 { "name": "Mezuniyet 2026", "date": "2026-06-20", "location": "Ankara", "guest_count": 120 }
@@ -42,7 +55,7 @@ The frontend checks this when it opens. If there is no answer, it shows how to s
 Answer (status code `201`): the new event (in the same format as above, with `id`).
 
 ### Delete
-`DELETE /api/events/{event_id}` → `{ "deleted": true }`
+**Admin.** `DELETE /api/events/{event_id}` → `{ "deleted": true }`
 
 This also deletes all photos of the event and their files. It cannot be undone.
 
@@ -92,7 +105,7 @@ This also deletes all photos of the event and their files. It cannot be undone.
 Answer: a list of photo objects.
 
 ### Upload
-`POST /api/events/{event_id}/photos` – `multipart/form-data`, field name: **`files`** (many files are allowed)
+**Admin.** `POST /api/events/{event_id}/photos` – `multipart/form-data`, field name: **`files`** (many files are allowed)
 
 FastAPI example:
 ```python
@@ -110,13 +123,13 @@ Answer:
 `GET /api/photos/{photo_id}` → photo object
 
 ### Delete
-`DELETE /api/photos/{photo_id}` →  `{ "deleted": true }`
+**Admin.** `DELETE /api/photos/{photo_id}` →  `{ "deleted": true }`
 
 ---
 
 ## 4. Statistics (Pandas / NumPy)
 
-`GET /api/events/{event_id}/stats`
+**Admin.** `GET /api/events/{event_id}/stats`
 
 ```json
 {

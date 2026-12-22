@@ -71,6 +71,27 @@ def open_page(name: str) -> None:
     st.session_state.page = name
 
 
+def show_login(visible: bool) -> None:
+    st.session_state.show_login = visible
+
+
+def log_out() -> None:
+    token = st.session_state.pop("token", None)
+    st.session_state.pop("last_upload", None)
+    try:
+        api.logout(token)
+    except api.ApiError:
+        pass  # already expired, or the backend is down
+
+
+def header(button: str, on_click, *args) -> None:
+    """Site name on the left, one button at the top right."""
+    left, right = st.columns([3, 1], vertical_alignment="center")
+    left.subheader("📸 Qever :primary[AI]")
+    with right.container(horizontal=True, horizontal_alignment="right"):
+        st.button(button, on_click=on_click, args=args)
+
+
 # --- Dialogs ---
 @st.dialog("Yeni etkinlik")
 def new_event_dialog() -> None:
@@ -86,7 +107,7 @@ def new_event_dialog() -> None:
         st.error("Etkinlik adı boş olamaz.")
         return
     try:
-        event = api.create_event(name.strip(), date.isoformat(), location.strip() or None, int(guests))
+        event = api.create_event(name.strip(), date.isoformat(), location.strip() or None, int(guests), st.session_state.token)
     except api.ApiError as err:
         st.error(str(err))
         return
@@ -99,7 +120,7 @@ def delete_event_dialog(event: dict) -> None:
     st.write(f"**{plain(event['name'])}** ve bütün fotoğrafları silinsin mi? Bu işlem geri alınamaz.")
     if st.button("Evet, sil", type="primary"):
         try:
-            api.delete_event(event["id"])
+            api.delete_event(event["id"], st.session_state.token)
         except api.ApiError as err:
             st.error(str(err))
             return
@@ -121,23 +142,38 @@ def photo_dialog(photo: dict) -> None:
         st.write(f"Boyut: **{photo['width']}×{photo['height']}**")
         if st.button("Fotoğrafı sil"):
             try:
-                api.delete_photo(photo["id"])
+                api.delete_photo(photo["id"], st.session_state.token)
             except api.ApiError as err:
                 st.error(str(err))
                 return
             st.rerun()
 
 
+@st.dialog("Fotoğraf", width="large")
+def visitor_photo_dialog(photo: dict) -> None:
+    show_image(photo, "url")
+
+
 # --- Shared parts ---
-def photo_grid(photos: list[dict], columns: int, key: str) -> None:
+def photo_grid(photos: list[dict], columns: int, key: str, admin: bool = True) -> None:
+    """Visitors (admin=False) see only the photos, without quality results."""
     for start in range(0, len(photos), columns):
         row = st.columns(columns)
         for column, photo in zip(row, photos[start:start + columns]):
             with column.container(border=True):
                 show_image(photo, "thumbnail_url")
-                st.write(quality_label(photo))
-                if st.button("Detay", key=f"{key}_{photo['id']}", width="stretch"):
-                    photo_dialog(photo)
+                if admin:
+                    st.write(quality_label(photo))
+                if st.button("Detay" if admin else "Büyüt", key=f"{key}_{photo['id']}", width="stretch"):
+                    photo_dialog(photo) if admin else visitor_photo_dialog(photo)
+
+
+def paged_grid(photos: list[dict], admin: bool = True) -> None:
+    shown = st.session_state.setdefault("shown", PAGE_SIZE)
+    photo_grid(photos[:shown], columns=4, key="gallery", admin=admin)
+    if len(photos) > shown and st.button("Daha fazla göster"):
+        st.session_state.shown += PAGE_SIZE
+        st.rerun()
 
 
 @st.fragment(run_every=2)
@@ -153,8 +189,40 @@ def watch_analysis(event_id: int, waiting: int) -> None:
 
 
 # --- Pages ---
+def login_page() -> None:
+    header("Fotoğraflara dön", show_login, False)
+    _, middle, _ = st.columns([1, 2, 1])
+    with middle:
+        st.title("Yönetici girişi")
+        with st.form("login"):
+            password = st.text_input("Şifre", type="password")
+            submitted = st.form_submit_button("Giriş yap", type="primary")
+        if not submitted:
+            return
+        try:
+            st.session_state.token = api.login(password)
+        except api.ApiError as err:
+            st.error(str(err))
+            return
+    st.session_state.show_login = False
+    st.rerun()
+
+
+def visitor_page(events: dict[int, dict]) -> None:
+    header("Yönetici girişi", show_login, True)
+    if not events:
+        st.write("Henüz fotoğraf yok.")
+        return
+    st.selectbox("Etkinlik", list(events), key="event_id", format_func=lambda i: events[i]["name"])
+    photos = api.get_photos(st.session_state.event_id)
+    if photos:
+        paged_grid(photos, admin=False)
+    else:
+        st.write("Henüz fotoğraf yok.")
+
+
 def dashboard_page(event: dict, photos: list[dict]) -> None:
-    stats = api.get_stats(event["id"])
+    stats = api.get_stats(event["id"], st.session_state.token)
     title, actions = st.columns([3, 2], vertical_alignment="bottom")
     with title:
         st.title(plain(event["name"]))
@@ -193,7 +261,7 @@ def upload_page(event: dict, photos: list[dict]) -> None:
         for number, file in enumerate(files, start=1):
             progress.progress(number / len(files), text=f"{number}/{len(files)} yükleniyor")
             try:
-                result = api.upload_photo(event["id"], file.name, file.getvalue())
+                result = api.upload_photo(event["id"], file.name, file.getvalue(), st.session_state.token)
             except api.ApiError as err:
                 errors.append(f"{file.name}: {err}")
                 continue
@@ -219,23 +287,16 @@ def upload_page(event: dict, photos: list[dict]) -> None:
 
 def gallery_page(event: dict) -> None:
     st.title("Galeri")
-    left, middle, right = st.columns([3, 2, 2], vertical_alignment="bottom")
+    left, right = st.columns([3, 2], vertical_alignment="bottom")
     quality = left.segmented_control("Kalite", list(QUALITY), format_func=QUALITY.get, help="Boş bırakırsan hepsi görünür")
-    search = middle.text_input("Dosya adı ara")
     sort = right.selectbox("Sıralama", list(SORTS), format_func=SORTS.get)
 
     photos = api.get_photos(event["id"], quality, sort)
-    photos = [p for p in photos if search.strip().lower() in p["filename"].lower()]
     st.caption(f"{len(photos)} fotoğraf")
     if not photos:
         st.write("Gösterilecek fotoğraf yok.")
         return
-
-    shown = st.session_state.setdefault("shown", PAGE_SIZE)
-    photo_grid(photos[:shown], columns=4, key="gallery")
-    if len(photos) > shown and st.button("Daha fazla göster"):
-        st.session_state.shown += PAGE_SIZE
-        st.rerun()
+    paged_grid(photos)
 
 
 def bar_chart(data: pd.DataFrame, x: str, y: str, color) -> alt.Chart:
@@ -250,7 +311,7 @@ def bar_chart(data: pd.DataFrame, x: str, y: str, color) -> alt.Chart:
 def stats_page(event: dict) -> None:
     st.title("İstatistikler")
     st.caption("Pandas ve NumPy ile hesaplanan etkinlik analizleri.")
-    stats = api.get_stats(event["id"])
+    stats = api.get_stats(event["id"], st.session_state.token)
     if not stats["photo_count"]:
         st.write("Grafikler için önce fotoğraf yükle.")
         return
@@ -299,8 +360,19 @@ def main() -> None:
     if st.session_state.get("event_id") not in events:
         st.session_state.pop("event_id", None)
 
+    if "token" in st.session_state and not api.is_admin(st.session_state.token):
+        del st.session_state.token
+        st.session_state.show_login = True
+        st.warning("Oturum sona erdi, yeniden giriş yap.")
+    if "token" not in st.session_state:
+        if st.session_state.get("show_login"):
+            login_page()
+        else:
+            visitor_page(events)
+        return
+
+    header("Çıkış", log_out)
     with st.sidebar:
-        st.title("📸 Qever :primary[AI]")
         if events:
             st.selectbox("Etkinlik", list(events), key="event_id", format_func=lambda i: events[i]["name"])
         if st.button("+ Yeni etkinlik", width="stretch"):

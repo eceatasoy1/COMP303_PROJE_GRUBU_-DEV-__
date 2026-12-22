@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import require_admin
 from app.db import get_db
 from app.models import Photo
 from app.routers.events import get_event_or_404
@@ -12,7 +13,7 @@ from app.services.stats import compute_stats
 router = APIRouter(prefix="/api", tags=["stats"])
 
 
-@router.get("/events/{event_id}/stats", response_model=StatsOut)
+@router.get("/events/{event_id}/stats", response_model=StatsOut, dependencies=[Depends(require_admin)])
 def event_stats(event_id: int, db: Session = Depends(get_db)):
     ev = get_event_or_404(db, event_id)
     stmt = select(Photo.status, Photo.quality_class, Photo.quality_score, Photo.uploaded_at).where(

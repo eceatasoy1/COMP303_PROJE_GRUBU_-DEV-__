@@ -12,8 +12,14 @@ class Settings(BaseSettings):
 
     db_url: str = f"sqlite:///{BASE_DIR / 'qever.db'}"
     media_dir: Path = BASE_DIR / "media"
-    # Static frontend served at "/". Only this folder is exposed, never backend/.
-    frontend_dir: Path = BASE_DIR.parent / "frontend"
+
+    # Admin login. Set QEVER_ADMIN_PASSWORD in backend/.env; empty turns login off.
+    admin_password: str = ""
+    admin_session_hours: float = 8
+    # This many wrong passwords in a row block login for everyone for a while.
+    login_max_attempts: int = 5
+    login_block_seconds: int = 60
+
     max_upload_mb: int = 25
     # Largest accepted image, in pixels (guards against decompression bombs). 100 MP.
     max_image_pixels: int = 100_000_000

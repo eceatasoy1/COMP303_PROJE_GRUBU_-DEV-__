@@ -12,11 +12,15 @@ class ApiError(Exception):
     """The backend answered with an error or could not be reached."""
 
 
-def _send(method: str, path: str, **kwargs) -> requests.Response:
+def _send(method: str, path: str, token: str | None = None, **kwargs) -> requests.Response:
+    if token:
+        kwargs["headers"] = {"Authorization": f"Bearer {token}"}
     try:
         response = requests.request(method, BASE_URL + path, timeout=TIMEOUT, **kwargs)
     except requests.RequestException as err:
         raise ApiError("Backend'e ulaşılamıyor") from err
+    if response.status_code == 401 and token:
+        raise ApiError("Oturum sona erdi, yeniden giriş yap")
     if not response.ok:
         raise ApiError(f"Backend hatası ({response.status_code})")
     return response
@@ -29,22 +33,52 @@ def is_online() -> bool:
         return False
 
 
+# --- Admin ---
+LOGIN_ERRORS = {
+    401: "Şifre yanlış",
+    429: "Çok fazla yanlış deneme, bir dakika sonra tekrar dene",
+    503: "Yönetici şifresi backend'de ayarlanmamış",
+}
+
+
+def login(password: str) -> str:
+    """Returns the session token that the admin functions below need."""
+    try:
+        response = requests.post(BASE_URL + "/api/admin/login", json={"password": password}, timeout=TIMEOUT)
+    except requests.RequestException as err:
+        raise ApiError("Backend'e ulaşılamıyor") from err
+    if not response.ok:
+        raise ApiError(LOGIN_ERRORS.get(response.status_code, f"Backend hatası ({response.status_code})"))
+    return response.json()["token"]
+
+
+def is_admin(token: str) -> bool:
+    try:
+        return _send("GET", "/api/admin/session", token).json() == {"admin": True}
+    except (ApiError, ValueError):
+        return False
+
+
+def logout(token: str) -> None:
+    _send("POST", "/api/admin/logout", token)
+
+
 # --- Events ---
 def get_events() -> list[dict]:
     return _send("GET", "/api/events").json()
 
 
-def create_event(name: str, date: str | None, location: str | None, guest_count: int) -> dict:
+def create_event(name: str, date: str | None, location: str | None, guest_count: int, token: str) -> dict:
     data = {"name": name, "date": date, "location": location, "guest_count": guest_count}
-    return _send("POST", "/api/events", json=data).json()
+    return _send("POST", "/api/events", token, json=data).json()
 
 
-def delete_event(event_id: int) -> None:
-    _send("DELETE", f"/api/events/{event_id}")
+def delete_event(event_id: int, token: str) -> None:
+    _send("DELETE", f"/api/events/{event_id}", token)
 
 
-def get_stats(event_id: int) -> dict:
-    return _send("GET", f"/api/events/{event_id}/stats").json()
+def get_stats(event_id: int, token: str) -> dict:
+    return _send("GET", f"/api/events/{event_id}/stats", token).json()
 
 
 # --- Photos ---
@@ -55,15 +89,15 @@ def get_photos(event_id: int, quality: str | None = None, sort: str = "newest") 
     return _send("GET", f"/api/events/{event_id}/photos", params=params).json()
 
 
-def upload_photo(event_id: int, filename: str, content: bytes) -> dict:
+def upload_photo(event_id: int, filename: str, content: bytes, token: str) -> dict:
     """Returns {"uploaded": [...], "failed": [...]}."""
     content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
     files = {"files": (filename, content, content_type)}
-    return _send("POST", f"/api/events/{event_id}/photos", files=files).json()
+    return _send("POST", f"/api/events/{event_id}/photos", token, files=files).json()
 
 
-def delete_photo(photo_id: int) -> None:
-    _send("DELETE", f"/api/photos/{photo_id}")
+def delete_photo(photo_id: int, token: str) -> None:
+    _send("DELETE", f"/api/photos/{photo_id}", token)
 
 
 def get_image(url: str) -> bytes:

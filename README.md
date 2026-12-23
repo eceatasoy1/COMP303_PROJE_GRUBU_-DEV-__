@@ -9,8 +9,8 @@ scores the quality of each one and explains the score.
 |---|---|---|
 | Ece Atasoy | Frontend | `frontend/` |
 | Umut Refik Korkmaz | Backend | `backend/app/` |
-| Ömer | Database | `backend/app/db.py`, `backend/app/models.py` |
-| Yağız | Testing | `backend/tests/`, `frontend/tests/` |
+| Ömer Asaf Ağacık | Database | `backend/app/db.py`, `backend/app/models.py` |
+| Yağız Dora Çiçek| Testing | `backend/tests/`, `frontend/tests/` |
 
 ## Features
 

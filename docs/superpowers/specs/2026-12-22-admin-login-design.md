@@ -2,8 +2,8 @@
 
 **Why:** Guests should browse event photos freely but change nothing. One admin manages the site.
 
-**Visitors** see only the home page: pick an event, view and enlarge photos. No scores, quality
-labels, upload, delete or statistics. All photos are shown, not only the good ones.
+**Visitors** see only the home page: pick an event, view, enlarge and download photos, and see
+their quality labels and scores (added 2026-12-23). No upload, delete or statistics. All photos are shown, not only the good ones.
 
 **Admin** clicks "Yönetici girişi" (top right), enters the password on a separate page and gets the
 existing Panel, Yükle, Galeri and İstatistik pages, with "Çıkış" at the top right.
@@ -19,4 +19,4 @@ existing Panel, Yükle, Galeri and İstatistik pages, with "Çıkış" at the to
 **Approaches:** (1) backend token + password – chosen; (2) password only in the frontend – rejected,
 the API stays open; (3) user accounts or Google login – too large for a single admin.
 
-**Not included:** hiding scores in the public photo API, multiple admins, "remember me".
+**Not included:** multiple admins, "remember me".

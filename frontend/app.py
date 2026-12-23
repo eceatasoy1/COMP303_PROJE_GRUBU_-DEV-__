@@ -6,7 +6,9 @@ Streamlit runs this file from top to bottom after every click. Values that must
 survive between two runs are kept in st.session_state.
 """
 import datetime as dt
+import mimetypes
 import re
+from functools import partial
 
 import altair as alt
 import pandas as pd
@@ -18,6 +20,15 @@ PAGES = ["Panel", "Yükle", "Galeri", "İstatistik"]
 QUALITY = {"good": "İyi", "medium": "Orta", "bad": "Kötü"}
 QUALITY_ICONS = {"good": "🟢", "medium": "🟠", "bad": "🔴"}
 QUALITY_COLORS = ["#22a06b", "#d9911a", "#d64545"]
+QUALITY_REASONS = {
+    "sharp": "Net",
+    "well_lit": "ışığı iyi",
+    "too_dark": "Çok karanlık",
+    "too_bright": "Çok parlak",
+    "blurry": "Bulanık",
+    "slightly_blurry": "Hafif bulanık",
+    "average_overall": "Genel kalitesi ortalama",
+}
 CORAL = "#ef6a4c"
 SORTS = {"newest": "En yeni", "score_desc": "Puan: yüksekten düşüğe", "score_asc": "Puan: düşükten yükseğe"}
 MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz",
@@ -52,6 +63,14 @@ def quality_label(photo: dict) -> str:
         return "⚠️ Analiz edilemedi"
     quality = photo["quality_class"]
     return f"{QUALITY_ICONS[quality]} {QUALITY[quality]} · {photo['quality_score']:.0f}"
+
+
+def show_quality(photo: dict) -> None:
+    """Quality label with the reason for the score below it."""
+    st.write(quality_label(photo))
+    reasons = [QUALITY_REASONS[r] for r in photo["quality_reasons"] if r in QUALITY_REASONS]
+    if reasons:
+        st.caption(", ".join(reasons))
 
 
 @st.cache_data(max_entries=500, show_spinner=False)
@@ -134,7 +153,7 @@ def photo_dialog(photo: dict) -> None:
         show_image(photo, "url")
     with details:
         st.subheader(plain(photo["filename"]))
-        st.write(quality_label(photo))
+        show_quality(photo)
         if photo["status"] == "done":
             st.write(f"Netlik: **%{photo['sharpness'] * 100:.0f}**")
             st.write(f"Parlaklık: **%{photo['brightness'] * 100:.0f}**")
@@ -151,21 +170,27 @@ def photo_dialog(photo: dict) -> None:
 
 @st.dialog("Fotoğraf", width="large")
 def visitor_photo_dialog(photo: dict) -> None:
+    # A function as data: the file is prepared only after the click.
+    st.download_button("İndir", partial(api.download_photo, photo["id"]), file_name=photo["filename"],
+                       mime=mimetypes.guess_type(photo["filename"])[0], icon=":material/download:",
+                       type="primary", on_click="ignore")
     show_image(photo, "url")
 
 
 # --- Shared parts ---
 def photo_grid(photos: list[dict], columns: int, key: str, admin: bool = True) -> None:
-    """Visitors (admin=False) see only the photos, without quality results."""
+    """Visitors (admin=False) can enlarge a photo, but not open its details or delete it."""
     for start in range(0, len(photos), columns):
         row = st.columns(columns)
         for column, photo in zip(row, photos[start:start + columns]):
             with column.container(border=True):
                 show_image(photo, "thumbnail_url")
-                if admin:
-                    st.write(quality_label(photo))
+                show_quality(photo)
                 if st.button("Detay" if admin else "Büyüt", key=f"{key}_{photo['id']}", width="stretch"):
-                    photo_dialog(photo) if admin else visitor_photo_dialog(photo)
+                    if admin:
+                        photo_dialog(photo)
+                    else:
+                        visitor_photo_dialog(photo)
 
 
 def paged_grid(photos: list[dict], admin: bool = True) -> None:
@@ -213,9 +238,13 @@ def visitor_page(events: dict[int, dict]) -> None:
     if not events:
         st.write("Henüz fotoğraf yok.")
         return
-    st.selectbox("Etkinlik", list(events), key="event_id", format_func=lambda i: events[i]["name"])
-    photos = api.get_photos(st.session_state.event_id)
+    left, right = st.columns([3, 1], vertical_alignment="bottom")
+    event_id = left.selectbox("Etkinlik", list(events), key="event_id", format_func=lambda i: events[i]["name"])
+    photos = api.get_photos(event_id)
     if photos:
+        right.download_button("Tümünü indir (ZIP)", partial(api.download_event, event_id),
+                              file_name=f"{events[event_id]['name']}.zip", mime="application/zip",
+                              icon=":material/download:", on_click="ignore", width="stretch")
         paged_grid(photos, admin=False)
     else:
         st.write("Henüz fotoğraf yok.")
@@ -282,7 +311,8 @@ def upload_page(event: dict, photos: list[dict]) -> None:
                 with image:
                     show_image(photo, "thumbnail_url")
                 name.write(plain(photo["filename"]))
-                result.write(quality_label(photo))
+                with result:
+                    show_quality(photo)
 
 
 def gallery_page(event: dict) -> None:

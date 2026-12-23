@@ -47,6 +47,7 @@ class PhotoOut(BaseModel):
     status: PhotoStatus
     quality_class: QualityClass | None = None
     quality_score: float | None = None
+    quality_reasons: list[str] = []
     sharpness: float | None = None
     brightness: float | None = None
     faces: int | None = None

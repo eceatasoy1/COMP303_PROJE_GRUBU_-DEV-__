@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     good_threshold: float = 70
     medium_threshold: float = 40
 
+    # Limits (0-1) for the short explanation next to a score.
+    reason_dark_below: float = 0.25
+    reason_bright_above: float = 0.75
+    reason_blurry_below: float = 0.3
+    reason_slightly_blurry_below: float = 0.6
+
     thumb_size: tuple[int, int] = (400, 400)
 
     # CORS: the frontend is a static file (file://, origin "null") or a local dev server.

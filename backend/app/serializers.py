@@ -1,6 +1,7 @@
 """ORM -> response shapes."""
 from app.models import Photo
 from app.schemas import PhotoOut
+from app.services.reasons import quality_reasons
 from app.services.storage import media_url
 
 
@@ -15,6 +16,7 @@ def photo_out(p: Photo) -> PhotoOut:
         status=p.status,
         quality_class=p.quality_class,
         quality_score=p.quality_score,
+        quality_reasons=quality_reasons(p.quality_class, p.sharpness, p.brightness) if p.status == "done" else [],
         sharpness=p.sharpness,
         brightness=p.brightness,
         faces=p.faces,

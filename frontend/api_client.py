@@ -6,6 +6,7 @@ import requests
 
 BASE_URL = os.environ.get("QEVER_API_URL", "http://127.0.0.1:8000").rstrip("/")
 TIMEOUT = 30  # seconds
+ZIP_TIMEOUT = 600  # a large event takes a while to pack
 
 
 class ApiError(Exception):
@@ -16,7 +17,7 @@ def _send(method: str, path: str, token: str | None = None, **kwargs) -> request
     if token:
         kwargs["headers"] = {"Authorization": f"Bearer {token}"}
     try:
-        response = requests.request(method, BASE_URL + path, timeout=TIMEOUT, **kwargs)
+        response = requests.request(method, BASE_URL + path, **{"timeout": TIMEOUT, **kwargs})
     except requests.RequestException as err:
         raise ApiError("Backend'e ulaşılamıyor") from err
     if response.status_code == 401 and token:
@@ -98,6 +99,16 @@ def upload_photo(event_id: int, filename: str, content: bytes, token: str) -> di
 
 def delete_photo(photo_id: int, token: str) -> None:
     _send("DELETE", f"/api/photos/{photo_id}", token)
+
+
+def download_photo(photo_id: int) -> bytes:
+    """Full-size photo without private metadata such as the location."""
+    return _send("GET", f"/api/photos/{photo_id}/download").content
+
+
+def download_event(event_id: int) -> bytes:
+    """ZIP file with all photos of the event."""
+    return _send("GET", f"/api/events/{event_id}/download", timeout=ZIP_TIMEOUT).content
 
 
 def get_image(url: str) -> bytes:

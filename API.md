@@ -76,6 +76,7 @@ This also deletes all photos of the event and their files. It cannot be undone.
   "status": "done",
   "quality_class": "good",
   "quality_score": 82.5,
+  "quality_reasons": ["sharp", "well_lit"],
   "sharpness": 0.91,
   "brightness": 0.64,
   "faces": 3,
@@ -91,6 +92,7 @@ This also deletes all photos of the event and their files. It cannot be undone.
 | `error` | Error text when `status` is `"failed"`, otherwise `null` |
 | `quality_class` | `"good"`, `"medium"` or `"bad"` (output of the ML model) |
 | `quality_score` | A score from 0 to 100 |
+| `quality_reasons` | Why the photo got this score: `["sharp", "well_lit"]`, `["too_dark"]`, `["too_bright"]`, `["blurry"]`, `["slightly_blurry"]` or `["average_overall"]`; `[]` until `status` is `"done"` |
 | `sharpness`, `brightness` | A value from 0 to 1 |
 | `faces` | Number of faces found |
 | `quality_class`, `quality_score`, `sharpness`, `brightness`, `faces` | `null` until `status` is `"done"` |
@@ -121,6 +123,12 @@ Answer:
 
 ### Single photo
 `GET /api/photos/{photo_id}` → photo object
+
+### Download
+Open to visitors. The files have full size, but no private metadata (GPS location, camera).
+
+- `GET /api/photos/{photo_id}/download` → one image file
+- `GET /api/events/{event_id}/download` → a ZIP with all photos of the event; `404` if there are none
 
 ### Delete
 **Admin.** `DELETE /api/photos/{photo_id}` →  `{ "deleted": true }`

@@ -1,9 +1,11 @@
 """/api/events/{id}/photos and /api/photos/{id}."""
 import io
 import logging
+import mimetypes
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,7 +17,7 @@ from app.models import Photo
 from app.routers.events import get_event_or_404
 from app.schemas import Deleted, PhotoOut, UploadFailure, UploadResult
 from app.serializers import photo_message, photo_out
-from app.services import storage
+from app.services import download, storage
 from app.services.realtime import manager
 from app.tasks import analyze_photo
 
@@ -133,6 +135,30 @@ def _photo_or_404(db: Session, photo_id: int) -> Photo:
 @router.get("/photos/{photo_id}", response_model=PhotoOut)
 def get_photo(photo_id: int, db: Session = Depends(get_db)):
     return photo_out(_photo_or_404(db, photo_id))
+
+
+@router.get("/photos/{photo_id}/download")
+def download_photo(photo_id: int, db: Session = Depends(get_db)):
+    path = storage.absolute(_photo_or_404(db, photo_id).file_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Photo file not found")
+    return Response(
+        download.clean_copy(path),
+        media_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{path.name}"'},
+    )
+
+
+@router.get("/events/{event_id}/download")
+def download_event(event_id: int, background: BackgroundTasks, db: Session = Depends(get_db)):
+    get_event_or_404(db, event_id)
+    stmt = select(Photo.file_path).where(Photo.event_id == event_id).order_by(Photo.id)
+    path, count = download.build_zip([storage.absolute(p) for p in db.scalars(stmt)])
+    background.add_task(path.unlink, missing_ok=True)
+    if not count:
+        path.unlink(missing_ok=True)
+        raise HTTPException(status_code=404, detail="No photos")
+    return FileResponse(path, media_type="application/zip", filename=f"event_{event_id}.zip", background=background)
 
 
 @router.delete("/photos/{photo_id}", response_model=Deleted, dependencies=[Depends(require_admin)])

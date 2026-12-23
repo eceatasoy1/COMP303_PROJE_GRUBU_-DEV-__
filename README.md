@@ -1,22 +1,53 @@
-# Qever AI – Frontend
+# Qever AI
 
-The user interface of Qever AI, a smart event and photo analysis system.
-It is written in Python with Streamlit. This branch contains only the frontend.
+A smart event and photo analysis system. Upload the photos of an event, and Qever AI
+scores the quality of each one and explains the score.
 
-```
-├── frontend/
-│   ├── app.py              # Pages, dialogs and charts
-│   ├── api_client.py       # One function per backend endpoint
-│   ├── requirements.txt    # Python packages
-│   ├── .streamlit/         # Colours and upload limit
-│   └── tests/              # Automated tests (no backend needed)
-└── API.md                  # API contract between frontend and backend
-```
+## Team
+
+| Name | Part | Files |
+|---|---|---|
+| Ece Atasoy | Frontend | `frontend/` |
+| Umut Refik Korkmaz | Backend | `backend/app/` |
+| Ömer | Database | `backend/app/db.py`, `backend/app/models.py` |
+| Yağız | Testing | `backend/tests/`, `frontend/tests/` |
+
+## Features
+
+- **Visitors** can view photos, see quality scores with reasons, and download photos one by one or as a ZIP.
+- **The admin** can create and delete events, upload and delete photos, and see statistics.
+- **Photo analysis** measures sharpness, exposure and faces, and uses the CLIP model.
+
+## Technologies
+
+Python, Streamlit, FastAPI, SQLAlchemy, SQLite, Pandas, OpenCV, CLIP, pytest
 
 ## Running
 
-The frontend needs the backend on port 8000. The complete project, with the
-backend, is in the `integration` branch.
+Tested with Python 3.13. On Windows, use `python` and `.venv\Scripts\` instead of
+`python3` and `.venv/bin/`.
+
+**1. Backend**
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Create a file named `.env` in the `backend` folder and choose an admin password:
+
+```
+QEVER_ADMIN_PASSWORD=your-password
+```
+
+Start the backend:
+
+```bash
+.venv/bin/uvicorn app.main:app --port 8000
+```
+
+**2. Frontend** (in a second terminal, from the project folder)
 
 ```bash
 cd frontend
@@ -25,19 +56,21 @@ python3 -m venv .venv
 .venv/bin/python -m streamlit run app.py
 ```
 
-On Windows, use `python` and `.venv\Scripts\` instead of `python3` and `.venv/bin/`.
 Then open http://localhost:8501.
+
+The first photo analysis downloads the CLIP model (about 350 MB), so it needs an
+internet connection and takes longer.
 
 ## Tests
 
+Run this command in the `backend` folder and again in the `frontend` folder:
+
 ```bash
-cd frontend
 .venv/bin/python -m pytest
 ```
 
-## Screens
+## More information
 
-- **Panel:** Event summary, latest photos, delete an event
-- **Yükle:** Upload many photos and see the results
-- **Galeri:** Filter by quality class, sort, photo details
-- **İstatistik:** Charts for quality distribution, hourly uploads, and scores
+- [API contract](API.md)
+- [Backend details](backend/README.md)
+- [Frontend details](frontend/README.md)

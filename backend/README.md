@@ -1,4 +1,4 @@
-# Qever AI – Backend
+# EventLens – Backend
 
 FastAPI backend for the Qever AI frontend. Contract: `../API.md`.
 

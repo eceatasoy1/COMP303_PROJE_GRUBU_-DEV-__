@@ -1,4 +1,4 @@
-# Qever AI – API Contract (Frontend ↔ FastAPI)
+# EventLens – API Contract (Frontend ↔ FastAPI)
 
 This file helps the frontend and the backend speak the same language.
 The frontend sends requests to these addresses. If the backend answers in these formats, everything works directly.

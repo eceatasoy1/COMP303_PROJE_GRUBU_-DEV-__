@@ -1,4 +1,4 @@
-# Qever AI
+# EventLens
 
 A smart event and photo analysis system. Upload the photos of an event, and Qever AI
 scores the quality of each one and explains the score.

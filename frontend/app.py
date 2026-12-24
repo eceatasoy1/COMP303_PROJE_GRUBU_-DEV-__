@@ -106,7 +106,7 @@ def log_out() -> None:
 def header(button: str, on_click, *args) -> None:
     """Site name on the left, one button at the top right."""
     left, right = st.columns([3, 1], vertical_alignment="center")
-    left.subheader("📸 Qever :primary[AI]")
+        left.subheader("📸 Event:primary[Lens]")
     with right.container(horizontal=True, horizontal_alignment="right"):
         st.button(button, on_click=on_click, args=args)
 
@@ -374,10 +374,10 @@ def stats_page(event: dict) -> None:
 
 # --- Main program ---
 def main() -> None:
-    st.set_page_config(page_title="Qever AI", page_icon="📸", layout="wide")
+       st.set_page_config(page_title="EventLens", page_icon="📸", layout="wide")
 
     if not api.is_online():
-        st.title("Qever AI")
+        st.title("EventLens")
         st.error(f"Backend'e ulaşılamıyor ({api.BASE_URL}). `backend` klasöründe şu komutla başlat:")
         st.code(".venv/bin/uvicorn app.main:app --port 8000", language="bash")
         st.button("Tekrar dene")

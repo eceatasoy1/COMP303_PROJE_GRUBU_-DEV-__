@@ -26,7 +26,7 @@ def create_app() -> FastAPI:
         resume_pending()
         yield
 
-    app = FastAPI(title="Qever AI", lifespan=lifespan)
+    app = FastAPI(title="EventLens", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

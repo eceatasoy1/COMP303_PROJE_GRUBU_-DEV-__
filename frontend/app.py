@@ -374,7 +374,7 @@ def stats_page(event: dict) -> None:
 
 # --- Main program ---
 def main() -> None:
-st.set_page_config(page_title="EventLens", page_icon="📸", layout="wide")
+    st.set_page_config(page_title="EventLens", page_icon="📸", layout="wide")
 
     if not api.is_online():
         st.title("EventLens")

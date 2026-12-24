@@ -1,4 +1,4 @@
-# Qever AI – Frontend
+# EventLens – Frontend
 
 The user interface in Python (Streamlit). It uses the API in `../API.md`.
 
